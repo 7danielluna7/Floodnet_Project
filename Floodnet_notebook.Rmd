@@ -50,7 +50,7 @@ dur12 <- floodnet_df$Duration.of.Flooding.Greater.Than.12.Inches..minutes.
        breaks = 30,
        col = "blue",
        border = "white",
-       main = "Time Spent Above 12 in per Flood Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - Dec 1. 2026",
+       main = "Time Spent Above 12 in per Flood Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - nov. 2026",
        xlab = "Minutes Above 12 in",
        ylab = "Occurrence",
        las = 1)
@@ -63,7 +63,7 @@ png("00_assets/flood_duration_gt_12in.png", width = 8, height = 5, units = "in",
        breaks = 30,
        col = "blue",
        border = "white",
-       main = "Time Spent Above 12 in per Flood Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - Dec 1. 2026",
+       main = "Time Spent Above 12 in per Flood Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - nov. 2026",
        xlab = "Minutes Above 12 in",
        ylab = "Occurrence",
        las = 1)
@@ -72,6 +72,37 @@ dev.off()
 cat("Mean time above 12 in (mins):", round(mean(dur12, na.rm = TRUE), 2), "\n")
 cat("Median time above 12 in (mins):", round(median(dur12, na.rm = TRUE), 2), "\n")
 ```
+```{r}
+depth <- floodnet_df$Maximum.Flood.Depth..inches.
+
+  hist(depth,
+       breaks = seq(0, ceiling(max(depth, na.rm = TRUE) / 5) * 5, by = 5),
+       col = "blue",
+       border = "white",
+       main = "Maximum Flood Depth Detected\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+       xlab = "Max Flood Depth (in.)",
+       ylab = "Occurrence",
+       las = 1)
+
+
+dir.create("00_assets", showWarnings = FALSE)
+png("00_assets/max_depth_hist.png", width = 8, height = 5, units = "in", res = 300)
+
+  hist(depth,
+       breaks = seq(0, ceiling(max(depth, na.rm = TRUE) / 5) * 5, by = 5),
+       col = "blue",
+       border = "white",
+       main = "Maximum Flood Depth Detected\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+       xlab = "Max Flood Depth (in.)",
+       ylab = "Occurrence",
+       las = 1)
+
+dev.off()
+
+cat("Mean max flood depth (in.):", round(mean(depth, na.rm = TRUE), 2), "\n")
+cat("Median max flood depth (in.):", round(median(depth, na.rm = TRUE), 2), "\n")
+```
+
 ```{r}
 #making col names easier to read
 depth    <- floodnet_df$Maximum.Flood.Depth..inches.
@@ -124,13 +155,13 @@ plot(depth, duration,
   abline(lm(duration ~ depth), col = "red", lwd = 2)
 dev.off()
 
-# 4. Correlation
-cat("Pearson r:", round(cor(depth, duration, use = "complete.obs"), 4), "\n")
-cat("Spearman rho:", round(cor(depth, duration, use = "complete.obs", method = "spearman"), 4), "\n")
+#Correlation
+cat("Linear Correlation in  r:", round(cor(depth, duration, use = "complete.obs"), 4), "\n")
+
 ```
 ```{r}
 #decided not to use this
-hist(floodnet_df$Duration.of.Flooding.Greater.Than.24.Inches..minutes.)
+#hist(floodnet_df$Duration.of.Flooding.Greater.Than.24.Inches..minutes.)
 ```
 ```{r}
 
@@ -146,13 +177,18 @@ ggplot(filter(floodnet_df, Sensor.Name %in% top_sensors), aes(x = Sensor.Name)) 
   theme_classic()+
   theme(axis.text.x = element_text(angle = 45, hjust = 1))
 
-#Displaying top 15 names to get mode
-
-floodnet_df %>%
-  count(Sensor.Name, name = "Count") %>%
-  slice_max(Count, n = 15, with_ties = FALSE) %>%
-  kable(
-    col.names = c("Sensor Name", "Count"),
-    align = c("l", "r")
-  )
+#saving graph in asset folder
+dir.create("00_assets", showWarnings = FALSE)
+png("00_assets/top_15_sensors_bar.png", width = 8, height = 5, units = "in", res = 300)
+print(
+  ggplot(filter(floodnet_df, Sensor.Name %in% top_sensors), aes(x = Sensor.Name)) + 
+    geom_bar(fill = "blue") +
+    labs(title = "Distribution of Top 15 Sensor Names", x = "Sensor Name", y = "Count") +
+    theme_classic()+
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+)
+dev.off()
+#Displaying top / mode
+sensor_counts <- table(floodnet_df$Sensor.Name)
+cat("Mode of Sensor Name:", names(which.max(sensor_counts)), "(", max(sensor_counts), "events )\n")
 ```
