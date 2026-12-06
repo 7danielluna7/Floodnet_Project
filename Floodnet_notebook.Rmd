@@ -31,7 +31,9 @@ cols_to_clean <- c(
   "Duration.of.Flooding.Greater.Than.12.Inches..minutes.",
   "Duration.of.Flooding.Greater.Than.24.Inches..minutes."
 )
-
+floodnet_df[cols_to_clean] <- lapply(floodnet_df[cols_to_clean], to_number)
+str(floodnet_df)
+summary(floodnet_df)
 ```
 ```{r}
 numeric_columns <- sapply(floodnet_df, is.numeric)
@@ -71,20 +73,63 @@ cat("Mean time above 12 in (mins):", round(mean(dur12, na.rm = TRUE), 2), "\n")
 cat("Median time above 12 in (mins):", round(median(dur12, na.rm = TRUE), 2), "\n")
 ```
 ```{r}
- ggplot(floodnet_df, aes(x = Duration.of.Flooding.Greater.Than.24.Inches..minutes.))+
-  geom_histogram(fill = "blue", bins = 10) +
-  labs(title = "Distribution of Flood Duration > 24in (mins) \n (All Rain Events & Sensors. Nov 20 - Oct 2026)", x = "Duration (mins)", y = "Frequency") +
-  theme_classic() +
-  theme(plot.title = element_text(face = "bold"))
+#making col names easier to read
+depth    <- floodnet_df$Maximum.Flood.Depth..inches.
+duration <- floodnet_df$Total.Duration..minutes.
 
-print(paste("Mean of Flood Duration > 24in:", mean(floodnet_df$Duration.of.Flooding.Greater.Than.24.Inches..minutes., na.rm = TRUE)))
-print(paste("Median of Flood Duration > 24in:", median(floodnet_df$Duration.of.Flooding.Greater.Than.24.Inches..minutes., na.rm = TRUE)))
+  hist(duration,
+       breaks = 40,
+       col = "blue",
+       border = "white",
+       main = "Total Flood Duration per Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+       xlab = "Total Duration (mins)",
+       ylab = "Occurrence",
+       las = 1)
 
-#"Mean of Flood Duration > 24in: 0.80107969843834"
-#"Median of Flood Duration > 24in: 0"
 
+png("00_assets/total_duration_hist.png", width = 8, height = 5, units = "in", res = 300)
+  hist(duration,
+       breaks = 40,
+       col = "blue",
+       border = "white",
+       main = "Total Flood Duration per Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+       xlab = "Total Duration (mins)",
+       ylab = "Occurrence",
+       las = 1)
+
+dev.off()
+
+cat("Mean total duration (mins):", round(mean(duration, na.rm = TRUE), 2), "\n")
+cat("Median total duration (mins):", round(median(duration, na.rm = TRUE), 2), "\n")
+
+#Scatterplot: max depth vs total duration
+
+  plot(depth, duration,
+       pch = 16,
+       col = adjustcolor("blue", alpha.f = 0.3),
+       main = "Max Flood Depth vs. Total Flood Duration\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+       xlab = "Max Flood Depth (in.)",
+       ylab = "Total Duration (mins)",
+       las = 1)
+  abline(lm(duration ~ depth), col = "red", lwd = 2)
+#saving graph in asset folder
+png("00_assets/depth_vs_duration_scatter.png", width = 8, height = 5, units = "in", res = 300)
+plot(depth, duration,
+       pch = 16,
+       col = adjustcolor("blue", alpha.f = 0.3),
+       main = "Max Flood Depth vs. Total Flood Duration\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+       xlab = "Max Flood Depth (in.)",
+       ylab = "Total Duration (mins)",
+       las = 1)
+  abline(lm(duration ~ depth), col = "red", lwd = 2)
+dev.off()
+
+# 4. Correlation
+cat("Pearson r:", round(cor(depth, duration, use = "complete.obs"), 4), "\n")
+cat("Spearman rho:", round(cor(depth, duration, use = "complete.obs", method = "spearman"), 4), "\n")
 ```
 ```{r}
+#decided not to use this
 hist(floodnet_df$Duration.of.Flooding.Greater.Than.24.Inches..minutes.)
 ```
 ```{r}
