@@ -186,3 +186,28 @@ dev.off()
 sensor_counts <- table(floodnet_df$Sensor.Name)
 cat("Mode of Sensor Name:", names(which.max(sensor_counts)), "(", max(sensor_counts), "events )\n")
 ```
+
+```{r}
+#creating a funtion to reproduce CL on different means if true population is unknown, cl(numberic vector, string of name, confidence_level)
+cl <- function(v, label,conf_level) {
+  x     <- v[!is.na(v)]
+  x_bar <- mean(x)
+  s     <- sd(x)
+  n     <- length(x)
+  alpha <- (1-conf_level)/2
+  t_val <- qt(1-conf_level, df = n - 1)
+  me    <- t_val * (s / sqrt(n))
+
+  lower <- x_bar - me
+  upper <- x_bar + me
+
+  cat(label, "\n")
+  cat("  Mean:", round(x_bar, 4), "\n")
+  cat(" CI: (", round(lower, 4), ",", round(upper, 4), ")\n\n")
+}
+
+cl(depth, "Max Flood Depth (in.)",.95)
+cl(dur12, "Duration > 12 in. (mins)", 0.95)
+```
+
+
