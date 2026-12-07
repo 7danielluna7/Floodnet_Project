@@ -105,89 +105,83 @@ cat("Median max flood depth (in.):", round(median(depth, na.rm = TRUE), 2), "\n"
 
 ```{r}
 #making col names easier to read
-depth    <- floodnet_df$Maximum.Flood.Depth..inches.
+depth <- floodnet_df$Maximum.Flood.Depth..inches.
 duration <- floodnet_df$Total.Duration..minutes.
 
-  hist(duration,
-       breaks = 40,
-       col = "blue",
-       border = "white",
-       main = "Total Flood Duration per Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
-       xlab = "Total Duration (mins)",
-       ylab = "Occurrence",
-       las = 1)
-
-
-png("00_assets/total_duration_hist.png", width = 8, height = 5, units = "in", res = 300)
-  hist(duration,
-       breaks = 40,
-       col = "blue",
-       border = "white",
-       main = "Total Flood Duration per Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
-       xlab = "Total Duration (mins)",
-       ylab = "Occurrence",
-       las = 1)
-
-dev.off()
-
-cat("Mean total duration (mins):", round(mean(duration, na.rm = TRUE), 2), "\n")
-cat("Median total duration (mins):", round(median(duration, na.rm = TRUE), 2), "\n")
-
-#Scatterplot: max depth vs total duration
-
-  plot(depth, duration,
-       pch = 16,
-       col = adjustcolor("blue", alpha.f = 0.3),
-       main = "Max Flood Depth vs. Total Flood Duration\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
-       xlab = "Max Flood Depth (in.)",
-       ylab = "Total Duration (mins)",
-       las = 1)
-  abline(lm(duration ~ depth), col = "red", lwd = 2)
-#saving graph in asset folder
-png("00_assets/depth_vs_duration_scatter.png", width = 8, height = 5, units = "in", res = 300)
 plot(depth, duration,
-       pch = 16,
-       col = adjustcolor("blue", alpha.f = 0.3),
-       main = "Max Flood Depth vs. Total Flood Duration\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
-       xlab = "Max Flood Depth (in.)",
-       ylab = "Total Duration (mins)",
-       las = 1)
-  abline(lm(duration ~ depth), col = "red", lwd = 2)
+     main = "Max Flood Depth vs. Total Flood Duration\n(All Rain Events & Sensors, Nov. 2020 - Nov. 2026)",
+     xlab = "Max Flood Depth (in)",
+     ylab = "Total Flood Duration (mins)",
+     col = "blue",
+     pch = 16)
+
+#linear regression line 
+model <- lm(duration ~ depth)
+abline(model, col = "red", lwd = 2)
+
+#  Save the scatterplot to folder
+png("00_assets/depth_vs_duration_scatterplot.png", width = 800, height = 500)
+plot(depth, duration,
+     main = "Max Flood Depth vs. Total Flood Duration\n(All Flood Events & Sensor Readings, Nov. 2020 - Nov. 2026)",
+     xlab = "Max Flood Depth (in)",
+     ylab = "Total Flood Duration (mins)",
+     col = "blue",
+     pch = 16)
+abline(model, col = "red", lwd = 2)
 dev.off()
 
-#Correlation
-cat("Linear Correlation in  r:", round(cor(depth, duration, use = "complete.obs"), 4), "\n")
-
+# correlation
+r <- cor(depth, duration, use = "complete.obs")
+r
 ```
 ```{r}
 #decided not to use this
 #hist(floodnet_df$Duration.of.Flooding.Greater.Than.24.Inches..minutes.)
+fit_line <- lm(duration ~ depth)
+intercept <- coef(fit_line)[1]
+slope     <- coef(fit_line)[2]
+cat("Regression line: Total Duration =", round(intercept, 2), "+", round(slope, 2), "* Max Flood Depth\n")
 ```
 ```{r}
 
-top_sensors <- floodnet_df %>% 
-  count(Sensor.Name) %>% 
-  top_n(15, n) %>% 
-  pull(Sensor.Name)
+top_sensors <- floodnet_df %>%
+  count(Sensor.Name) %>%
+  slice_max(n, n = 15, with_ties = FALSE)
 
-
-ggplot(filter(floodnet_df, Sensor.Name %in% top_sensors), aes(x = Sensor.Name)) + 
-  geom_bar(fill = "blue") +
-  labs(title = "Distribution of Top 15 Sensor Names", x = "Sensor Name", y = "Count") +
-  theme_classic()+
-  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+ggplot(top_sensors, aes(x = reorder(Sensor.Name, -n), y = n)) +
+  geom_col(fill = "blue") +
+  labs(
+    title = "Top 15 Sensors by Flood Event Count\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+    x = "Sensor Name",
+    y = "Flood Event Count"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(hjust = 0.5, face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    plot.margin = margin(10, 15, 10, 40)
+  )
 
 #saving graph in asset folder
 dir.create("00_assets", showWarnings = FALSE)
-png("00_assets/top_15_sensors_bar.png", width = 8, height = 5, units = "in", res = 300)
+png("00_assets/top_15_sensors_bar.png", width = 8, height = 5.5, units = "in", res = 300)
 print(
-  ggplot(filter(floodnet_df, Sensor.Name %in% top_sensors), aes(x = Sensor.Name)) + 
-    geom_bar(fill = "blue") +
-    labs(title = "Distribution of Top 15 Sensor Names", x = "Sensor Name", y = "Count") +
-    theme_classic()+
-    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+  ggplot(top_sensors, aes(x = reorder(Sensor.Name, -n), y = n)) +
+    geom_col(fill = "blue") +
+    labs(
+      title = "Top 15 Sensors by Flood Event Count\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+      x = "Sensor Name",
+      y = "Flood Event Count"
+    ) +
+    theme_classic() +
+    theme(
+      plot.title = element_text(hjust = 0.5, face = "bold"),
+      axis.text.x = element_text(angle = 45, hjust = 1),
+      plot.margin = margin(10, 15, 10, 40)
+    )
 )
 dev.off()
+
 #Displaying top / mode
 sensor_counts <- table(floodnet_df$Sensor.Name)
 cat("Mode of Sensor Name:", names(which.max(sensor_counts)), "(", max(sensor_counts), "events )\n")
