@@ -195,7 +195,7 @@ cl <- function(v, label,conf_level) {
   s     <- sd(x)
   n     <- length(x)
   alpha <- (1-conf_level)/2
-  t_val <- qt(1-conf_level, df = n - 1)
+  t_val <- qt(1 - (1 - conf_level) / 2, df = n - 1)
   me    <- t_val * (s / sqrt(n))
 
   lower <- x_bar - me
@@ -209,5 +209,107 @@ cl <- function(v, label,conf_level) {
 cl(depth, "Max Flood Depth (in.)",.95)
 cl(dur12, "Duration > 12 in. (mins)", 0.95)
 ```
+
+```{r}
+
+coastal_name <- "Q - Beach 90th St/ Rockaway Fwy"
+inland_name  <- "Q - 161st Ave/99th St"
+
+time_to_peak <- floodnet_df$Time.to.Maximum.Flood.Depth..minutes.
+
+summary(time_to_peak[floodnet_df$Sensor.Name == "Q - Beach 90th St/ Rockaway Fwy"])
+summary(time_to_peak[floodnet_df$Sensor.Name == "Q - 161st Ave/99th St"])
+c_vec <- na.omit(time_to_peak[floodnet_df$Sensor.Name == coastal_name])
+i_vec <- na.omit(time_to_peak[floodnet_df$Sensor.Name == inland_name])
+
+n1 <- length(c_vec); x1 <- mean(c_vec); s1 <- sd(c_vec)
+n2 <- length(i_vec); x2 <- mean(i_vec); s2 <- sd(i_vec)
+
+#formula 
+alpha  <- 0.05
+se     <- sqrt((s1^2 / n1) + (s2^2 / n2))
+t_stat <- (x1 - x2) / se
+df_w   <- ((s1^2 / n1 + s2^2 / n2)^2) /
+          (((s1^2 / n1)^2 / (n1 - 1)) + ((s2^2 / n2)^2 / (n2 - 1)))
+
+t_crit <- qt(alpha, df = df_w)
+p_val  <- pt(t_stat, df = df_w, lower.tail = TRUE)
+
+cat(p_val)
+#p value > .05 so we fail tp reject 
+
+```
+```{r}
+duration <- floodnet_df$Total.Duration..minutes.
+
+selected_sensors <- c(
+  "Q - Beach 90th St/ Rockaway Fwy",
+  "Q - 161st Ave/99th St",
+  "Q - Beach 84 St",
+  "BX - Ditmars St/Hunter Ave 2"
+)
+
+
+keep_rows <- floodnet_df$Sensor.Name %in% selected_sensors &
+             !is.na(floodnet_df$Sensor.Name) &
+             !is.na(duration)
+
+anova_df <- data.frame(
+  Sensor.Name = factor(floodnet_df$Sensor.Name[keep_rows]),
+  duration    = duration[keep_rows]
+)
+
+# Check group counts and means
+aggregate(duration ~ Sensor.Name, data = anova_df, FUN = length)
+aggregate(duration ~ Sensor.Name, data = anova_df, FUN = mean)
+
+anova_model <- aov(duration ~ Sensor.Name, data = anova_df)
+summary(anova_model)
+
+tukey_res <- TukeyHSD(anova_model)
+tukey_res
+
+# Box plot with clean titles
+short_labels <- c(
+  "Ditmars St (BX)",
+  "161st Ave (Q)",
+  "Beach 84 St (Q)",
+  "Beach 90th St (Q)"
+)
+
+dir.create("00_assets", showWarnings = FALSE)
+
+boxplot(duration ~ Sensor.Name,
+        data = anova_df,
+        names = short_labels,
+        col = "blue",
+        cex.axis = 0.85,
+        main = "Total Flood Duration by Sensor Location\n(Selected FloodNet Sensors, Nov. 2020 - Nov. 2026)",
+        xlab = "Sensor Location",
+        ylab = "Total Flood Duration (mins)",
+        las = 1)
+
+png("00_assets/anova_duration_by_sensor.png", width = 9, height = 5.5, units = "in", res = 300)
+boxplot(duration ~ Sensor.Name,
+        data = anova_df,
+        names = short_labels,
+        col = "blue",
+        cex.axis = 0.85,
+        main = "Total Flood Duration by Sensor Location\n(Selected FloodNet Sensors, Nov. 2020 - Nov. 2026)",
+        xlab = "Sensor Location",
+        ylab = "Total Flood Duration (mins)",
+        las = 1)
+dev.off()
+
+
+par(mar = c(5, 22, 4, 2), cex.axis = 0.8)
+plot(tukey_res, las = 1)
+
+png("00_assets/tukey_hsd_sensors.png", width = 10, height = 6, units = "in", res = 300)
+par(mar = c(5, 22, 4, 2), cex.axis = 0.8)
+plot(tukey_res, las = 1)
+dev.off()
+```
+
 
 
