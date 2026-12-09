@@ -235,13 +235,39 @@ df_w   <- ((s1^2 / n1 + s2^2 / n2)^2) /
 t_crit <- qt(alpha, df = df_w)
 p_val  <- pt(t_stat, df = df_w, lower.tail = TRUE)
 
-cat(p_val)
+cat("p value:" ,p_val, "T-Statictic : " , t_crit)
 #p value > .05 so we fail tp reject 
 
+
+```
+
+```{r}
+#Hyporthesis test for drain time comapring inland to coastal land. 
+time_to_drain <- floodnet_df$Time.to.Drain.From.Peak..minutes.
+
+summary(time_to_drain[floodnet_df$Sensor.Name == coastal_name])
+summary(time_to_drain[floodnet_df$Sensor.Name == inland_name])
+
+c_vec <- na.omit(time_to_drain[floodnet_df$Sensor.Name == coastal_name])
+i_vec <- na.omit(time_to_drain[floodnet_df$Sensor.Name == inland_name])
+
+n1 <- length(c_vec); x1 <- mean(c_vec); s1 <- sd(c_vec)
+n2 <- length(i_vec); x2 <- mean(i_vec); s2 <- sd(i_vec)
+
+#t-test formula
+alpha  <- 0.05
+se     <- sqrt((s1^2 / n1) + (s2^2 / n2))
+t_stat <- (x1 - x2) / se
+df_w   <- ((s1^2 / n1 + s2^2 / n2)^2) /
+          (((s1^2 / n1)^2 / (n1 - 1)) + ((s2^2 / n2)^2 / (n2 - 1)))
+
+t_crit <- qt(alpha, df = df_w)
+p_val  <- pt(t_stat, df = df_w, lower.tail = TRUE)
+
+cat("t-stat:", t_stat, " p-val:", p_val, "\n")
 ```
 ```{r}
 duration <- floodnet_df$Total.Duration..minutes.
-
 selected_sensors <- c(
   "Q - Beach 90th St/ Rockaway Fwy",
   "Q - 161st Ave/99th St",
@@ -310,6 +336,7 @@ par(mar = c(5, 22, 4, 2), cex.axis = 0.8)
 plot(tukey_res, las = 1)
 dev.off()
 ```
+
 
 
 
