@@ -1,23 +1,27 @@
 ---
-title: "R Notebook"
+title: "Utilizing FloodNet Sensors to Analyze Street Flooding in NYC"
+author: "Daniel Luna & Helen Neundorff"
+subtitle: "MAT 327"
 output: html_notebook
 ---
 
+This notebook reproduces the figures and statistics for the MAT 327 FloodNet project.
+The analysis uses `FloodNet_data.csv` from NYC Open Data: **n = 3,714** flood events
+recorded from **November 2020 through November 2026**.
 
-```{r}
-
+```{r setup, message=FALSE, warning=FALSE}
 library(knitr)
 library(ggplot2)
 library(dplyr)
+
 floodnet_df <- read.csv("FloodNet_data.csv")
 head(floodnet_df)
 str(floodnet_df)
 summary(floodnet_df)
-
-
 ```
-```{r}
-#checking numeric values
+
+```{r clean-numeric-columns}
+# Convert comma-formatted character columns to numeric values.
 to_number <- function(x) {
   as.numeric(gsub(",", "", as.character(x)))
 }
@@ -32,123 +36,119 @@ cols_to_clean <- c(
   "Duration.of.Flooding.Greater.Than.24.Inches..minutes."
 )
 floodnet_df[cols_to_clean] <- lapply(floodnet_df[cols_to_clean], to_number)
+
+# Confirm the analysis sample and date range.
+floodnet_df$Flood.Start.Datetime..GMT. <- as.POSIXct(
+  floodnet_df$Flood.Start.Datetime..GMT.,
+  format = "%m/%d/%Y %I:%M:%S %p",
+  tz = "GMT"
+)
+cat("Number of flood events (n):", nrow(floodnet_df), "\n")
+cat(
+  "Date range:",
+  format(min(floodnet_df$Flood.Start.Datetime..GMT., na.rm = TRUE), "%b %Y"),
+  "-",
+  format(max(floodnet_df$Flood.Start.Datetime..GMT., na.rm = TRUE), "%b %Y"),
+  "\n"
+)
+
 str(floodnet_df)
 summary(floodnet_df)
 ```
-```{r}
+
+```{r list-numeric-columns}
 numeric_columns <- sapply(floodnet_df, is.numeric)
 names(floodnet_df)[numeric_columns]
 ```
 
+# Single-variable distributions
 
-```{r}
+The four single-variable views used on the project site are:
 
-dur12 <- floodnet_df$Duration.of.Flooding.Greater.Than.12.Inches..minutes.
+1. Maximum flood depth (inches)
+2. Duration of flooding greater than 12 inches (minutes)
+3. Sensor trigger counts
+4. Total flood duration (minutes)
 
+Duration of flooding greater than 24 inches is summarized as well, because it is
+the companion depth-threshold variable in the source data.
 
-  hist(dur12,
-       breaks = 30,
-       col = "blue",
-       border = "white",
-       main = "Time Spent Above 12 in per Flood Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - nov. 2026",
-       xlab = "Minutes Above 12 in",
-       ylab = "Occurrence",
-       las = 1)
-
-
-dir.create("00_assets", showWarnings = FALSE)
-png("00_assets/flood_duration_gt_12in.png", width = 8, height = 5, units = "in", res = 300)
-
-  hist(dur12,
-       breaks = 30,
-       col = "blue",
-       border = "white",
-       main = "Time Spent Above 12 in per Flood Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - nov. 2026",
-       xlab = "Minutes Above 12 in",
-       ylab = "Occurrence",
-       las = 1)
-dev.off()
-
-cat("Mean time above 12 in (mins):", round(mean(dur12, na.rm = TRUE), 2), "\n")
-cat("Median time above 12 in (mins):", round(median(dur12, na.rm = TRUE), 2), "\n")
-```
-```{r}
+```{r fig1-max-depth}
+# Fig 1: Maximum flood depth histogram.
+# Extra top margin keeps the three-line title from being cut off.
 depth <- floodnet_df$Maximum.Flood.Depth..inches.
 
-  hist(depth,
-       breaks = seq(0, ceiling(max(depth, na.rm = TRUE) / 5) * 5, by = 5),
-       col = "blue",
-       border = "white",
-       main = "Maximum Flood Depth Detected\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
-       xlab = "Max Flood Depth (in.)",
-       ylab = "Occurrence",
-       las = 1)
+plot_max_depth_hist <- function() {
+  par(mar = c(5.1, 4.6, 6.4, 1.6))
+  hist(
+    depth,
+    breaks = seq(0, ceiling(max(depth, na.rm = TRUE) / 5) * 5, by = 5),
+    col = "blue",
+    border = "white",
+    main = "Maximum Flood Depth Detected\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+    xlab = "Max Flood Depth (in.)",
+    ylab = "Occurrence",
+    las = 1
+  )
+}
 
+plot_max_depth_hist()
 
 dir.create("00_assets", showWarnings = FALSE)
-png("00_assets/max_depth_hist.png", width = 8, height = 5, units = "in", res = 300)
-
-  hist(depth,
-       breaks = seq(0, ceiling(max(depth, na.rm = TRUE) / 5) * 5, by = 5),
-       col = "blue",
-       border = "white",
-       main = "Maximum Flood Depth Detected\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
-       xlab = "Max Flood Depth (in.)",
-       ylab = "Occurrence",
-       las = 1)
-
+png("00_assets/max_depth_hist.png", width = 8, height = 5.4, units = "in", res = 300)
+plot_max_depth_hist()
 dev.off()
 
+cat("n (non-missing):", sum(!is.na(depth)), "\n")
 cat("Mean max flood depth (in.):", round(mean(depth, na.rm = TRUE), 2), "\n")
 cat("Median max flood depth (in.):", round(median(depth, na.rm = TRUE), 2), "\n")
 ```
 
-```{r}
-#making col names easier to read
-depth <- floodnet_df$Maximum.Flood.Depth..inches.
-duration <- floodnet_df$Total.Duration..minutes.
+```{r fig2-duration-gt-12in}
+# Fig 2: Time spent above 12 inches.
+dur12 <- floodnet_df$Duration.of.Flooding.Greater.Than.12.Inches..minutes.
 
-plot(depth, duration,
-     main = "Max Flood Depth vs. Total Flood Duration\n(All Rain Events & Sensors, Nov. 2020 - Nov. 2026)",
-     xlab = "Max Flood Depth (in)",
-     ylab = "Total Flood Duration (mins)",
-     col = "blue",
-     pch = 16)
+plot_dur12_hist <- function() {
+  par(mar = c(5.1, 4.6, 6.4, 1.6))
+  hist(
+    dur12,
+    breaks = 30,
+    col = "blue",
+    border = "white",
+    main = "Time Spent Above 12 in per Flood Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+    xlab = "Minutes Above 12 in",
+    ylab = "Occurrence",
+    las = 1
+  )
+}
 
-#linear regression line 
-model <- lm(duration ~ depth)
-abline(model, col = "red", lwd = 2)
+plot_dur12_hist()
 
-#  Save the scatterplot to folder
-png("00_assets/depth_vs_duration_scatterplot.png", width = 800, height = 500)
-plot(depth, duration,
-     main = "Max Flood Depth vs. Total Flood Duration\n(All Flood Events & Sensor Readings, Nov. 2020 - Nov. 2026)",
-     xlab = "Max Flood Depth (in)",
-     ylab = "Total Flood Duration (mins)",
-     col = "blue",
-     pch = 16)
-abline(model, col = "red", lwd = 2)
+dir.create("00_assets", showWarnings = FALSE)
+png("00_assets/flood_duration_gt_12in.png", width = 8, height = 5.4, units = "in", res = 300)
+plot_dur12_hist()
 dev.off()
 
-# correlation
-r <- cor(depth, duration, use = "complete.obs")
-r
+cat("n (non-missing):", sum(!is.na(dur12)), "\n")
+cat("Mean time above 12 in (mins):", round(mean(dur12, na.rm = TRUE), 2), "\n")
+cat("Median time above 12 in (mins):", round(median(dur12, na.rm = TRUE), 2), "\n")
 ```
-```{r}
-#decided not to use this
-#hist(floodnet_df$Duration.of.Flooding.Greater.Than.24.Inches..minutes.)
-fit_line <- lm(duration ~ depth)
-intercept <- coef(fit_line)[1]
-slope     <- coef(fit_line)[2]
-cat("Regression line: Total Duration =", round(intercept, 2), "+", round(slope, 2), "* Max Flood Depth\n")
-```
-```{r}
 
+```{r duration-gt-24in-summary}
+# Companion threshold: time spent above 24 inches.
+dur24 <- floodnet_df$Duration.of.Flooding.Greater.Than.24.Inches..minutes.
+cat("n (non-missing):", sum(!is.na(dur24)), "\n")
+cat("Mean time above 24 in (mins):", round(mean(dur24, na.rm = TRUE), 2), "\n")
+cat("Median time above 24 in (mins):", round(median(dur24, na.rm = TRUE), 2), "\n")
+```
+
+```{r fig3-top-sensors}
+# Fig 3: Top 15 sensors by flood-event count.
 top_sensors <- floodnet_df %>%
   count(Sensor.Name) %>%
   slice_max(n, n = 15, with_ties = FALSE)
 
-ggplot(top_sensors, aes(x = reorder(Sensor.Name, -n), y = n)) +
+sensor_bar <- ggplot(top_sensors, aes(x = reorder(Sensor.Name, -n), y = n)) +
   geom_col(fill = "blue") +
   labs(
     title = "Top 15 Sensors by Flood Event Count\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
@@ -159,42 +159,68 @@ ggplot(top_sensors, aes(x = reorder(Sensor.Name, -n), y = n)) +
   theme(
     plot.title = element_text(hjust = 0.5, face = "bold"),
     axis.text.x = element_text(angle = 45, hjust = 1),
-    plot.margin = margin(10, 15, 10, 40)
+    plot.margin = margin(12, 15, 10, 40)
   )
 
-#saving graph in asset folder
+print(sensor_bar)
+
 dir.create("00_assets", showWarnings = FALSE)
-png("00_assets/top_15_sensors_bar.png", width = 8, height = 5.5, units = "in", res = 300)
-print(
-  ggplot(top_sensors, aes(x = reorder(Sensor.Name, -n), y = n)) +
-    geom_col(fill = "blue") +
-    labs(
-      title = "Top 15 Sensors by Flood Event Count\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
-      x = "Sensor Name",
-      y = "Flood Event Count"
-    ) +
-    theme_classic() +
-    theme(
-      plot.title = element_text(hjust = 0.5, face = "bold"),
-      axis.text.x = element_text(angle = 45, hjust = 1),
-      plot.margin = margin(10, 15, 10, 40)
-    )
-)
+png("00_assets/top_15_sensors_bar.png", width = 8, height = 5.8, units = "in", res = 300)
+print(sensor_bar)
 dev.off()
 
-#Displaying top / mode
 sensor_counts <- table(floodnet_df$Sensor.Name)
-cat("Mode of Sensor Name:", names(which.max(sensor_counts)), "(", max(sensor_counts), "events )\n")
+cat(
+  "Mode of Sensor Name:",
+  names(which.max(sensor_counts)),
+  "(", max(sensor_counts), "events )\n"
+)
+cat("Number of distinct sensors:", length(sensor_counts), "\n")
 ```
 
-```{r}
-#creating a funtion to reproduce CL on different means if true population is unknown, cl(numberic vector, string of name, confidence_level)
-cl <- function(v, label,conf_level) {
+```{r fig4-total-duration}
+# Fig 4: Total flood duration histogram.
+# This is the missing figure code for the Total Duration (minutes) plot.
+duration <- floodnet_df$Total.Duration..minutes.
+
+plot_total_duration_hist <- function() {
+  par(mar = c(5.1, 4.6, 6.4, 1.6))
+  hist(
+    duration,
+    breaks = 30,
+    col = "blue",
+    border = "white",
+    main = "Total Flood Duration per Event\n(All Flood Events & Sensor Readings)\nNov. 2020 - Nov. 2026",
+    xlab = "Total Duration (mins)",
+    ylab = "Occurrence",
+    las = 1
+  )
+}
+
+plot_total_duration_hist()
+
+dir.create("00_assets", showWarnings = FALSE)
+png("00_assets/total_duration_hist.png", width = 8, height = 5.4, units = "in", res = 300)
+plot_total_duration_hist()
+dev.off()
+
+cat("n (non-missing):", sum(!is.na(duration)), "\n")
+cat("Mean total duration (mins):", round(mean(duration, na.rm = TRUE), 2), "\n")
+cat("Median total duration (mins):", round(median(duration, na.rm = TRUE), 2), "\n")
+```
+
+# 95% confidence intervals for sample means
+
+Each interval uses the t critical value with `n - 1` degrees of freedom.
+The printed sample size is the number of non-missing observations.
+
+```{r confidence-intervals}
+# 95% confidence interval for a mean when the population SD is unknown.
+cl <- function(v, label, conf_level) {
   x     <- v[!is.na(v)]
   x_bar <- mean(x)
   s     <- sd(x)
   n     <- length(x)
-  alpha <- (1-conf_level)/2
   t_val <- qt(1 - (1 - conf_level) / 2, df = n - 1)
   me    <- t_val * (s / sqrt(n))
 
@@ -202,71 +228,149 @@ cl <- function(v, label,conf_level) {
   upper <- x_bar + me
 
   cat(label, "\n")
+  cat("  n:", n, "\n")
   cat("  Mean:", round(x_bar, 4), "\n")
-  cat(" CI: (", round(lower, 4), ",", round(upper, 4), ")\n\n")
+  cat("  95% CI: (", round(lower, 4), ",", round(upper, 4), ")\n\n")
 }
 
-cl(depth, "Max Flood Depth (in.)",.95)
+cl(depth, "Max Flood Depth (in.)", 0.95)
 cl(dur12, "Duration > 12 in. (mins)", 0.95)
+cl(dur24, "Duration > 24 in. (mins)", 0.95)
+cl(duration, "Total Duration (mins)", 0.95)
 ```
 
-```{r}
+# Depth vs. duration: scatterplot, correlation, and regression
 
+x = Max Flood Depth (inches). y = Total Duration (minutes).
+
+```{r fig5-scatter-regression}
+# Fig 5: scatterplot of total duration vs. max flood depth, with OLS line.
+depth <- floodnet_df$Maximum.Flood.Depth..inches.
+duration <- floodnet_df$Total.Duration..minutes.
+
+plot_depth_duration_scatter <- function() {
+  par(mar = c(5.1, 4.8, 5.6, 1.6))
+  plot(
+    depth, duration,
+    main = "Max Flood Depth vs. Total Flood Duration\n(All Flood Events & Sensor Readings, Nov. 2020 - Nov. 2026)",
+    xlab = "Max Flood Depth (in.)",
+    ylab = "Total Flood Duration (mins)",
+    col = "blue",
+    pch = 16
+  )
+  model <- lm(duration ~ depth)
+  abline(model, col = "red", lwd = 2)
+}
+
+plot_depth_duration_scatter()
+
+dir.create("00_assets", showWarnings = FALSE)
+png("00_assets/depth_vs_duration_scatterplot.png", width = 8, height = 5.4, units = "in", res = 300)
+plot_depth_duration_scatter()
+dev.off()
+
+# Pearson correlation and linear regression of Total Duration on Max Flood Depth.
+r <- cor(depth, duration, use = "complete.obs")
+fit_line <- lm(duration ~ depth)
+intercept <- coef(fit_line)[1]
+slope     <- coef(fit_line)[2]
+r_squared <- summary(fit_line)$r.squared
+
+cat("x: Max Flood Depth (in.)\n")
+cat("y: Total Duration (mins)\n")
+cat("Pearson correlation r:", round(r, 4), "\n")
+cat("Intercept:", round(intercept, 2), "mins\n")
+cat("Slope:", round(slope, 2), "mins per inch\n")
+cat("R-squared:", round(r_squared, 4), "\n")
+cat(
+  "Regression line: Total Duration =",
+  round(intercept, 2), "+", round(slope, 2), "* Max Flood Depth\n"
+)
+```
+
+# Coastal vs. inland comparisons
+
+We chose a coastal sensor (`Q - Beach 90th St/ Rockaway Fwy`) and a nearby inland
+sensor (`Q - 161st Ave/99th St`). Welch's two-sample t-test is used because the
+sample sizes and spreads differ.
+
+```{r coastal-inland-setup}
 coastal_name <- "Q - Beach 90th St/ Rockaway Fwy"
 inland_name  <- "Q - 161st Ave/99th St"
+```
 
+## Time to peak (original one-sided comparison)
+
+```{r ttest-time-to-peak}
+# Original question: does the coastal sensor peak sooner than the inland sensor?
 time_to_peak <- floodnet_df$Time.to.Maximum.Flood.Depth..minutes.
 
-summary(time_to_peak[floodnet_df$Sensor.Name == "Q - Beach 90th St/ Rockaway Fwy"])
-summary(time_to_peak[floodnet_df$Sensor.Name == "Q - 161st Ave/99th St"])
-c_vec <- na.omit(time_to_peak[floodnet_df$Sensor.Name == coastal_name])
-i_vec <- na.omit(time_to_peak[floodnet_df$Sensor.Name == inland_name])
+c_peak <- na.omit(time_to_peak[floodnet_df$Sensor.Name == coastal_name])
+i_peak <- na.omit(time_to_peak[floodnet_df$Sensor.Name == inland_name])
 
-n1 <- length(c_vec); x1 <- mean(c_vec); s1 <- sd(c_vec)
-n2 <- length(i_vec); x2 <- mean(i_vec); s2 <- sd(i_vec)
+cat("Coastal time-to-peak mean (mins):", round(mean(c_peak), 2), "(n =", length(c_peak), ")\n")
+cat("Inland time-to-peak mean (mins):", round(mean(i_peak), 2), "(n =", length(i_peak), ")\n")
 
-#formula 
-alpha  <- 0.05
-se     <- sqrt((s1^2 / n1) + (s2^2 / n2))
-t_stat <- (x1 - x2) / se
-df_w   <- ((s1^2 / n1 + s2^2 / n2)^2) /
-          (((s1^2 / n1)^2 / (n1 - 1)) + ((s2^2 / n2)^2 / (n2 - 1)))
+# One-sided Welch test matching the original alternative: coastal mean < inland mean.
+peak_test_one_sided <- t.test(
+  c_peak, i_peak,
+  alternative = "less",
+  var.equal = FALSE
+)
+peak_test_two_sided <- t.test(
+  c_peak, i_peak,
+  alternative = "two.sided",
+  var.equal = FALSE
+)
 
-t_crit <- qt(alpha, df = df_w)
-p_val  <- pt(t_stat, df = df_w, lower.tail = TRUE)
-
-cat("p value:" ,p_val, "T-Statictic : " , t_crit)
-#p value > .05 so we fail tp reject 
-
-
+print(peak_test_one_sided)
+cat("Two-sided Welch p-value:", peak_test_two_sided$p.value, "\n")
 ```
 
-```{r}
-#Hyporthesis test for drain time comapring inland to coastal land. 
+## Drain time from peak
+
+The original alternative was that coastal water drains faster (lower mean drain
+time). The printed group means show the opposite pattern: the coastal sensor
+takes much longer to drain.
+
+```{r ttest-drain-time}
+# Hypothesis test for drain time comparing the inland sensor to the coastal sensor.
 time_to_drain <- floodnet_df$Time.to.Drain.From.Peak..minutes.
 
-summary(time_to_drain[floodnet_df$Sensor.Name == coastal_name])
-summary(time_to_drain[floodnet_df$Sensor.Name == inland_name])
+c_drain <- na.omit(time_to_drain[floodnet_df$Sensor.Name == coastal_name])
+i_drain <- na.omit(time_to_drain[floodnet_df$Sensor.Name == inland_name])
 
-c_vec <- na.omit(time_to_drain[floodnet_df$Sensor.Name == coastal_name])
-i_vec <- na.omit(time_to_drain[floodnet_df$Sensor.Name == inland_name])
+cat("Coastal drain-time mean (mins):", round(mean(c_drain), 2), "(n =", length(c_drain), ")\n")
+cat("Inland drain-time mean (mins):", round(mean(i_drain), 2), "(n =", length(i_drain), ")\n")
 
-n1 <- length(c_vec); x1 <- mean(c_vec); s1 <- sd(c_vec)
-n2 <- length(i_vec); x2 <- mean(i_vec); s2 <- sd(i_vec)
+# Welch two-sample t-test. Two-sided is the default comparison of the two means.
+drain_test_two_sided <- t.test(
+  c_drain, i_drain,
+  alternative = "two.sided",
+  var.equal = FALSE
+)
 
-#t-test formula
-alpha  <- 0.05
-se     <- sqrt((s1^2 / n1) + (s2^2 / n2))
-t_stat <- (x1 - x2) / se
-df_w   <- ((s1^2 / n1 + s2^2 / n2)^2) /
-          (((s1^2 / n1)^2 / (n1 - 1)) + ((s2^2 / n2)^2 / (n2 - 1)))
+# One-sided test matching the original alternative: coastal mean < inland mean.
+drain_test_one_sided <- t.test(
+  c_drain, i_drain,
+  alternative = "less",
+  var.equal = FALSE
+)
 
-t_crit <- qt(alpha, df = df_w)
-p_val  <- pt(t_stat, df = df_w, lower.tail = TRUE)
-
-cat("t-stat:", t_stat, " p-val:", p_val, "\n")
+print(drain_test_two_sided)
+cat("One-sided p-value (coastal drains faster):", drain_test_one_sided$p.value, "\n")
 ```
-```{r}
+
+# Four-sensor ANOVA and Tukey HSD
+
+Compare mean total flood duration at:
+
+- `Q - Beach 90th St/ Rockaway Fwy`
+- `Q - 161st Ave/99th St`
+- `Q - Beach 84 St`
+- `BX - Ditmars St/Hunter Ave 2`
+
+```{r anova-tukey}
 duration <- floodnet_df$Total.Duration..minutes.
 selected_sensors <- c(
   "Q - Beach 90th St/ Rockaway Fwy",
@@ -275,19 +379,27 @@ selected_sensors <- c(
   "BX - Ditmars St/Hunter Ave 2"
 )
 
-
 keep_rows <- floodnet_df$Sensor.Name %in% selected_sensors &
-             !is.na(floodnet_df$Sensor.Name) &
-             !is.na(duration)
+  !is.na(floodnet_df$Sensor.Name) &
+  !is.na(duration)
 
 anova_df <- data.frame(
-  Sensor.Name = factor(floodnet_df$Sensor.Name[keep_rows]),
+  Sensor.Name = factor(floodnet_df$Sensor.Name[keep_rows], levels = selected_sensors),
   duration    = duration[keep_rows]
 )
 
-# Check group counts and means
-aggregate(duration ~ Sensor.Name, data = anova_df, FUN = length)
-aggregate(duration ~ Sensor.Name, data = anova_df, FUN = mean)
+# Short labels follow the selected_sensors order above.
+short_labels <- c(
+  "Beach 90th St (Q)",
+  "161st Ave (Q)",
+  "Beach 84 St (Q)",
+  "Ditmars St (BX)"
+)
+levels(anova_df$Sensor.Name) <- short_labels
+
+# Check group counts and means.
+print(aggregate(duration ~ Sensor.Name, data = anova_df, FUN = length))
+print(aggregate(duration ~ Sensor.Name, data = anova_df, FUN = mean))
 
 anova_model <- aov(duration ~ Sensor.Name, data = anova_df)
 summary(anova_model)
@@ -295,48 +407,56 @@ summary(anova_model)
 tukey_res <- TukeyHSD(anova_model)
 tukey_res
 
-# Box plot with clean titles
-short_labels <- c(
-  "Ditmars St (BX)",
-  "161st Ave (Q)",
-  "Beach 84 St (Q)",
-  "Beach 90th St (Q)"
-)
+plot_anova_boxplot <- function() {
+  par(mar = c(5.1, 4.8, 5.6, 1.6))
+  boxplot(
+    duration ~ Sensor.Name,
+    data = anova_df,
+    col = "blue",
+    cex.axis = 0.85,
+    main = "Total Flood Duration by Sensor Location\n(Selected FloodNet Sensors, Nov. 2020 - Nov. 2026)",
+    xlab = "Sensor Location",
+    ylab = "Total Flood Duration (mins)",
+    las = 1
+  )
+}
+
+plot_anova_boxplot()
 
 dir.create("00_assets", showWarnings = FALSE)
-
-boxplot(duration ~ Sensor.Name,
-        data = anova_df,
-        names = short_labels,
-        col = "blue",
-        cex.axis = 0.85,
-        main = "Total Flood Duration by Sensor Location\n(Selected FloodNet Sensors, Nov. 2020 - Nov. 2026)",
-        xlab = "Sensor Location",
-        ylab = "Total Flood Duration (mins)",
-        las = 1)
-
-png("00_assets/anova_duration_by_sensor.png", width = 9, height = 5.5, units = "in", res = 300)
-boxplot(duration ~ Sensor.Name,
-        data = anova_df,
-        names = short_labels,
-        col = "blue",
-        cex.axis = 0.85,
-        main = "Total Flood Duration by Sensor Location\n(Selected FloodNet Sensors, Nov. 2020 - Nov. 2026)",
-        xlab = "Sensor Location",
-        ylab = "Total Flood Duration (mins)",
-        las = 1)
+png("00_assets/anova_duration_by_sensor.png", width = 9, height = 5.8, units = "in", res = 300)
+plot_anova_boxplot()
 dev.off()
 
+plot_tukey <- function() {
+  tukey_mat <- tukey_res$Sensor.Name
+  n_comp <- nrow(tukey_mat)
+  yvals <- n_comp:1
 
-par(mar = c(5, 22, 4, 2), cex.axis = 0.8)
-plot(tukey_res, las = 1)
+  par(mar = c(5.1, 16, 5.8, 1.6), cex.axis = 0.8)
+  plot(
+    c(tukey_mat[, "lwr"], tukey_mat[, "upr"]),
+    rep(yvals, 2),
+    type = "n",
+    axes = FALSE,
+    xlab = "Difference in Mean Total Duration (mins)",
+    ylab = "",
+    main = "Tukey HSD Pairwise Differences in Mean Flood Duration\n(Selected FloodNet Sensors, Nov. 2020 - Nov. 2026)"
+  )
+  axis(1)
+  axis(2, at = yvals, labels = rownames(tukey_mat), las = 1)
+  abline(h = yvals, lty = 1, lwd = 0.5, col = "lightgray")
+  abline(v = 0, lty = 2, lwd = 0.8, col = "gray40")
+  segments(tukey_mat[, "lwr"], yvals, tukey_mat[, "upr"], yvals)
+  segments(tukey_mat[, "lwr"], yvals - 0.1, tukey_mat[, "lwr"], yvals + 0.1)
+  segments(tukey_mat[, "upr"], yvals - 0.1, tukey_mat[, "upr"], yvals + 0.1)
+  points(tukey_mat[, "diff"], yvals, pch = 16)
+  box()
+}
 
-png("00_assets/tukey_hsd_sensors.png", width = 10, height = 6, units = "in", res = 300)
-par(mar = c(5, 22, 4, 2), cex.axis = 0.8)
-plot(tukey_res, las = 1)
+plot_tukey()
+
+png("00_assets/tukey_hsd_sensors.png", width = 10, height = 6.2, units = "in", res = 300)
+plot_tukey()
 dev.off()
 ```
-
-
-
-
